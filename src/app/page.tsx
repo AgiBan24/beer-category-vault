@@ -69,12 +69,11 @@ export default function Page() {
       {/* Header */}
       <header className="mx-auto flex max-w-7xl flex-col gap-6 px-6 pt-12 pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-xl">
-          <p className="font-[family-name:var(--font-mono)] text-xs uppercase tracking-[0.2em] text-[#8B5E34]">
-            Beer Category Vault
+          <p className="font-[family-name:var(--font-mono)] text-xs tracking-[0.05em] text-[#8B5E34]">
+            精酿社区
           </p>
           <p className="mt-2 text-lg leading-snug text-[#4A4640] sm:text-xl">
-            Choose any beer style and explore every cap. The category updates, but the
-            craftsmanship stays premium.
+            点击精酿品类，分享微醺故事！
           </p>
         </div>
 
