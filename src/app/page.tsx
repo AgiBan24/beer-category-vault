@@ -1,14 +1,15 @@
 "use client";
 
 // src/app/page.tsx
-// Beer Category Vault
+// 精酿社区 (Beer Category Vault)
 //
-// Signature idea: a card's visual weight mirrors the beer it represents —
-// pale lagers and pilsners sit in light, airy cards; stouts, saisons and
-// barleywines sit in dark, dense ones. Pilsner and Sour break the grid
-// into full circular tiles, the way the source grid mixes card shapes.
+// Each card is the front door to a brand's sub-community: tap the card
+// (not the collect button) to open it full-screen. The top-right badge
+// is now a per-user "I've had this one" toggle, not a selection marker —
+// so it shows on every card, all the time, independent of which category
+// is highlighted in the bottom bar.
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import {
   beerCards,
@@ -17,6 +18,7 @@ import {
   type ComparisonCue,
 } from "@/lib/beer-data";
 import { CategoryArt } from "@/components/category-art";
+import { CommunityOverlay } from "@/components/community-overlay";
 
 const display = Space_Grotesk({
   subsets: ["latin"],
@@ -39,14 +41,15 @@ function cueValue(card: BeerCardData, cue: ComparisonCue): string {
     case "ABV %":
       return `${card.abv.toFixed(1)}% ABV`;
     case "Success / Uncap":
-      return `${card.uncaps.toLocaleString()} caps tapped`;
+      return `已收集到${card.uncaps}个瓶盖`;
   }
 }
 
 export default function Page() {
   const [selectedCategory, setSelectedCategory] = useState<string>(beerCards[0].category);
-  const [selectedCardId, setSelectedCardId] = useState<string>(beerCards[0].id);
   const [selectedCue, setSelectedCue] = useState<ComparisonCue>("Success / Uncap");
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [collected, setCollected] = useState<Set<string>>(new Set());
 
   const orderedCards = useMemo(() => {
     // The active style floats to the front of the grid; everything else
@@ -57,9 +60,15 @@ export default function Page() {
     return [active, ...beerCards.filter((c) => c.id !== active.id)];
   }, [selectedCategory]);
 
-  function selectCard(card: BeerCardData) {
-    setSelectedCardId(card.id);
-    setSelectedCategory(card.category);
+  const openedCard = openedId ? beerCards.find((c) => c.id === openedId) ?? null : null;
+
+  function toggleCollected(id: string) {
+    setCollected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 
   return (
@@ -98,17 +107,32 @@ export default function Page() {
       {/* Grid */}
       <section className="mx-auto grid max-w-7xl grid-cols-2 gap-5 px-6 sm:grid-cols-3 lg:grid-cols-6">
         {orderedCards.map((card) => {
-          const isActive = card.id === selectedCardId;
+          const isActive = card.category === selectedCategory;
+          const isCollected = collected.has(card.id);
           const frameShape = card.shape === "circle" ? "rounded-full" : "rounded-xl";
 
           return (
             <div key={card.id} className="relative pb-2">
               <article
-                className={`group relative flex aspect-[3/4] flex-col justify-between overflow-hidden rounded-3xl border-2 ${card.cardBgClass} ${card.borderColor} p-3 shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg ${
+                onClick={() => {
+                  setSelectedCategory(card.category);
+                  setOpenedId(card.id);
+                }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedCategory(card.category);
+                    setOpenedId(card.id);
+                  }
+                }}
+                aria-label={`进入 ${card.title} 社区`}
+                className={`group relative flex aspect-[3/4] cursor-pointer flex-col justify-between overflow-hidden rounded-3xl border-2 ${card.cardBgClass} ${card.borderColor} p-3 shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8B5E34] ${
                   card.isDark ? "text-[#F7F4EE]" : "text-[#1C1C1C]"
                 }`}
               >
-                {/* Top row: index badge + status badge */}
+                {/* Top row: index badge + collect-cap toggle */}
                 <div className="relative z-10 flex items-start justify-between">
                   <span
                     className={`rounded-md px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[11px] ${
@@ -117,15 +141,23 @@ export default function Page() {
                   >
                     {card.number}
                   </span>
-                  {isActive && (
-                    <span
-                      className="flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-bold"
-                      style={{ backgroundColor: card.accentHex, color: card.isDark ? "#1C1C1C" : "#F7F4EE" }}
-                      aria-label="Selected"
-                    >
-                      ✓
-                    </span>
-                  )}
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleCollected(card.id);
+                    }}
+                    aria-pressed={isCollected}
+                    aria-label={isCollected ? `取消收集 ${card.title} 的瓶盖` : `收集 ${card.title} 的瓶盖`}
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-bold transition-colors"
+                    style={{
+                      backgroundColor: isCollected ? card.accentHex : card.isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                      color: isCollected ? (card.isDark ? "#1C1C1C" : "#F7F4EE") : card.isDark ? "#F7F4EE" : "#1C1C1C",
+                    }}
+                  >
+                    {isCollected ? "✓" : "○"}
+                  </button>
                 </div>
 
                 {/* Framed / full-bleed illustrated artwork */}
@@ -139,27 +171,16 @@ export default function Page() {
                   </svg>
                 </div>
 
-                {/* Bottom row: title + explore button */}
-                <div className="relative z-10 flex items-end justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold leading-tight">{card.title}</p>
-                    <p
-                      className={`truncate font-[family-name:var(--font-mono)] text-[10px] ${
-                        card.isDark ? "text-[#F7F4EE]/60" : "text-[#1C1C1C]/55"
-                      }`}
-                    >
-                      {cueValue(card, selectedCue)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => selectCard(card)}
-                    aria-label={`Explore ${card.title}`}
-                    style={{ "--accent-bg": card.accentHex } as CSSProperties}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1C1C1C] text-[#F7F4EE] transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-[var(--accent-bg)]"
+                {/* Bottom row: title + cue readout */}
+                <div className="relative z-10 min-w-0">
+                  <p className="truncate text-sm font-bold leading-tight">{card.title}</p>
+                  <p
+                    className={`truncate font-[family-name:var(--font-mono)] text-[10px] ${
+                      card.isDark ? "text-[#F7F4EE]/60" : "text-[#1C1C1C]/55"
+                    }`}
                   >
-                    <span className="text-xs">▶</span>
-                  </button>
+                    {cueValue(card, selectedCue)}
+                  </p>
                 </div>
               </article>
 
@@ -231,6 +252,16 @@ export default function Page() {
           />
         </div>
       </nav>
+
+      {/* Full-screen sub-community */}
+      {openedCard && (
+        <CommunityOverlay
+          card={openedCard}
+          collected={collected.has(openedCard.id)}
+          onToggleCollect={() => toggleCollected(openedCard.id)}
+          onClose={() => setOpenedId(null)}
+        />
+      )}
     </main>
   );
 }
